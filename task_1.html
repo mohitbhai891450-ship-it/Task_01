@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Interactive Quiz Application</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      background: #fdf6ec;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+    .quiz-container {
+      max-width: 700px;
+      margin: 3rem auto;
+      background: white;
+      border-radius: 0.75rem;
+      box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+      padding: 2rem;
+      display: flex;
+      flex-direction: column;
+    }
+    .question-number {
+      font-weight: 700;
+      color: #2a4365;
+      font-size: 1.1rem;
+      margin-bottom: 0.25rem;
+      letter-spacing: 1.1px;
+    }
+    .question-text {
+      font-weight: 700;
+      font-size: 1.6rem;
+      margin-bottom: 1.5rem;
+      color: #1a202c;
+      min-height: 70px;
+      line-height: 1.3;
+    }
+    .option-btn {
+      display: block;
+      width: 100%;
+      border: 2px solid #e2e8f0;
+      padding: 12px 20px;
+      border-radius: 0.5rem;
+      margin-bottom: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.3s, border-color 0.3s;
+      text-align: left;
+      background-color: #f7fafc;
+      color: #2d3748;
+    }
+    .option-btn:hover {
+      border-color: #2b6cb0;
+      background-color: #ebf8ff;
+    }
+    .option-btn.correct {
+      border-color: #38a169;
+      background-color: #c6f6d5;
+      color: #22543d;
+      cursor: default;
+    }
+    .option-btn.wrong {
+      border-color: #e53e3e;
+      background-color: #fed7d7;
+      color: #742a2a;
+      cursor: default;
+    }
+    .score-area {
+      font-size: 1.5rem;
+      font-weight: 800;
+      color: #2c5282;
+      text-align: center;
+      margin-top: 2rem;
+      user-select: none;
+    }
+    .btn-next {
+      margin-top: 1rem;
+      background-color: #2b6cb0;
+      color: white;
+      font-weight: 700;
+      padding: 0.75rem 1.5rem;
+      border: none;
+      border-radius: 0.5rem;
+      cursor: pointer;
+      align-self: flex-end;
+      box-shadow: 0 4px 8px rgba(43, 108, 176, 0.4);
+      transition: background-color 0.25s ease;
+    }
+    .btn-next:hover:not(:disabled) {
+      background-color: #2c5282;
+    }
+    .btn-next:disabled {
+      background-color: #a0aec0;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+    footer {
+      text-align: center;
+      color: #718096;
+      margin: 3rem 1rem 1rem;
+      font-size: 0.9rem;
+      user-select: none;
+    }
+  </style>
+</head>
+<body>
+  <main class="quiz-container" role="main" aria-label="Interactive Quiz Application">
+    <div class="question-number" id="question-number" aria-live="polite"></div>
+    <div class="question-text" id="question-text"></div>
+    <div id="options-container" role="list"></div>
+    <button id="next-btn" class="btn-next" disabled aria-label="Next question">Next</button>
+    <div class="score-area" id="score-area" aria-live="polite"></div>
+  </main>
+  <footer>
+    Interactive Quiz Application &mdash; Front End Task 1
+  </footer>
+
+  <script>
+    (function() {
+      // Quiz questions with options and answer index (0-based)
+      const quizData = [
+        {
+          question: "What does HTML stand for?",
+          options: [
+            "Hyper Text Markup Language",
+            "Home Tool Markup Language",
+            "Hyperlinks and Text Markup Language",
+            "Hyperlinking Text Management Language"
+          ],
+          answer: 0,
+        },
+        {
+          question: "What is the correct way to include JavaScript in an HTML file?",
+          options: [
+            "&lt;script src='file.js'&gt;&lt;/script&gt;",
+            "&lt;javascript&gt;file.js&lt;/javascript&gt;",
+            "&lt;js&gt;file.js&lt;/js&gt;",
+            "&lt;script href='file.js'&gt;&lt;/script&gt;"
+          ],
+          answer: 0,
+        },
+        {
+          question: "Which CSS property controls the text size?",
+          options: [
+            "text-style",
+            "font-weight",
+            "text-size",
+            "font-size"
+          ],
+          answer: 3,
+        },
+        {
+          question: "Which HTML attribute is used to define inline styles?",
+          options: [
+            "class",
+            "style",
+            "font",
+            "styles"
+          ],
+          answer: 1,
+        },
+        {
+          question: "Which built-in method calls a function for each element in the array?",
+          options: [
+            "while()",
+            "loop()",
+            "forEach()",
+            "each()"
+          ],
+          answer: 2,
+        }
+      ];
+
+      // DOM Elements
+      const questionNumberEl = document.getElementById('question-number');
+      const questionTextEl = document.getElementById('question-text');
+      const optionsContainer = document.getElementById('options-container');
+      const nextBtn = document.getElementById('next-btn');
+      const scoreArea = document.getElementById('score-area');
+
+      let currentQuestionIndex = 0;
+      let score = 0;
+      let answered = false;
+
+      function loadQuestion() {
+        answered = false;
+        nextBtn.disabled = true;
+        scoreArea.textContent = '';
+        optionsContainer.innerHTML = '';
+
+        const current = quizData[currentQuestionIndex];
+
+        questionNumberEl.textContent = `Question ${currentQuestionIndex + 1} of ${quizData.length}`;
+        questionTextEl.innerHTML = current.question;
+
+        current.options.forEach((optionText, index) => {
+          const optionBtn = document.createElement('button');
+          optionBtn.classList.add('option-btn');
+          optionBtn.setAttribute('role', 'listitem');
+          optionBtn.type = 'button';
+          optionBtn.tabIndex = 0;
+          optionBtn.textContent = optionText;
+          optionBtn.addEventListener('click', () => selectAnswer(index, optionBtn, current.answer));
+          optionsContainer.appendChild(optionBtn);
+        });
+      }
+
+      function selectAnswer(selectedIndex, btn, correctIndex) {
+        if (answered) return;
+
+        answered = true;
+
+        if (selectedIndex === correctIndex) {
+          btn.classList.add('correct');
+          score++;
+          scoreArea.textContent = "Correct! Good job.";
+        } else {
+          btn.classList.add('wrong');
+          scoreArea.textContent = `Wrong! The correct answer was: "${quizData[currentQuestionIndex].options[correctIndex]}".`;
+          // Show correct answer highlight
+          const buttons = optionsContainer.querySelectorAll('.option-btn');
+          buttons.forEach((button, idx) => {
+            if(idx === correctIndex) {
+              button.classList.add('correct');
+            }
+            button.disabled = true;
+          });
+        }
+
+        // Disable all buttons after answer selection and highlight accordingly
+        [...optionsContainer.children].forEach((button) => {
+          button.disabled = true;
+          if (!button.classList.contains('correct') && !button.classList.contains('wrong')) {
+            button.style.opacity = '0.7';
+            button.style.cursor = 'default';
+          }
+        });
+
+        nextBtn.disabled = false;
+        nextBtn.focus();
+      }
+
+      function showScore() {
+        questionNumberEl.textContent = '';
+        questionTextEl.textContent = "Quiz Completed!";
+        optionsContainer.innerHTML = '';
+        nextBtn.style.display = 'none';
+        scoreArea.textContent = `Your final score is ${score} out of ${quizData.length}.`;
+
+        const restartBtn = document.createElement('button');
+        restartBtn.textContent = "Restart Quiz";
+        restartBtn.classList.add('btn-next');
+        restartBtn.style.marginTop = '2rem';
+        restartBtn.addEventListener('click', () => {
+          currentQuestionIndex = 0;
+          score = 0;
+          nextBtn.style.display = '';
+          loadQuestion();
+          scoreArea.textContent = '';
+          restartBtn.remove();
+          nextBtn.disabled = true;
+        });
+
+        optionsContainer.appendChild(restartBtn);
+        restartBtn.focus();
+      }
+
+      nextBtn.addEventListener('click', () => {
+        currentQuestionIndex++;
+        if(currentQuestionIndex < quizData.length) {
+          loadQuestion();
+        } else {
+          showScore();
+        }
+      });
+
+      // Initialize first question
+      loadQuestion();
+
+    })();
+  </script>
+</body>
+</html>
+
